@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  name                String?
+  email               String               @unique
+  emailVerifiedAt     DateTime?
+  image               String?
+  passwordHash        String?
+  role                String               @default("user")
+  creditsBalance      Int                  @default(10)
+  subscriptionTier    String               @default("free")
+  subscriptionStatus  String               @default("inactive")
+  referralCodeId      String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  creditsTransactions CreditsTransaction[]
+  toolUsages          ToolUsage[]
+  apiKeys             ApiKey[]
+  supportTickets      SupportTicket[]
+  payments            Payment[]
+  referralsCreated    ReferralCode[]       @relation("ReferralCreator")
+  referredBy          ReferralCode?        @relation("ReferralRecipient", fields: [referralCodeId], references: [id])
+}
+
+model CreditsTransaction {
+  id        String   @id @default(cuid())
+  userId    String
+  delta     Int
+  reason    String
+  metadata  Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ToolUsage {
+  id          String   @id @default(cuid())
+  userId      String
+  toolSlug    String
+  input       Json
+  output      Json
+  creditsUsed Int
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model StripeCustomer {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  stripeCustomerId String   @unique
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Payment {
+  id              String   @id @default(cuid())
+  userId          String
+  stripePaymentId String   @unique
+  amountCents     Int
+  currency        String   @default("usd")
+  status          String
+  createdAt       DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AdminUser {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  role      String   @default("moderator")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ApiKey {
+  id         String   @id @default(cuid())
+  userId     String
+  name       String
+  keyHash    String   @unique
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Settings {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  userId    String
+  subject   String
+  message   String
+  status    String   @default("open")
+  priority  String   @default("medium")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model EmailCampaign {
+  id             String   @id @default(cuid())
+  name           String
+  subject        String
+  bodyHtml       String
+  audienceFilter Json?
+  sentAt         DateTime?
+  createdAt      DateTime @default(now())
+}
+
+model ReferralCode {
+  id            String   @id @default(cuid())
+  creatorId     String
+  code          String   @unique
+  commissionPct Float    @default(10)
+  createdAt     DateTime @default(now())
+  creator       User     @relation("ReferralCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  referredUsers User[]   @relation("ReferralRecipient")
+}
+
+model ToolAnalytics {
+  id           String   @id @default(cuid())
+  toolSlug     String
+  day          DateTime
+  runs         Int      @default(0)
+  uniqueUsers  Int      @default(0)
+  totalCredits Int      @default(0)
+  revenueCents Int      @default(0)
+
+  @@unique([toolSlug, day])
+}
